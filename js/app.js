@@ -327,6 +327,10 @@ async function cargarListado(){
   try {
     btnRefresh.disabled = true;
     const data = await callFn("listar", {});
+    // Los buses retirados (no operan) no se muestran: comparten el interno con
+    // el bus que los reemplazo y se les subian papeles por error (ej. 709:
+    // WMR005 activo y WMR093 retirado). Siguen en el Kardex con su historia.
+    data.vehiculos = (data.vehiculos || []).filter((v) => v.operante !== false);
     currentData = data;
     const { data: userData } = await sb.auth.getUser();
     const email = userData?.user?.email || "";
