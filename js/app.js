@@ -1612,6 +1612,8 @@ async function cargarPreoperacionales(){
     const { preoperacionales, evidencias } = await callFn("listar_preoperacionales", extra);
     preopActuales = preoperacionales || [];
     preopEvidencias = evidencias || [];
+    // js/avisos.js trae quién revisó cada una (v1.16.2).
+    document.dispatchEvent(new CustomEvent("portal:preops", { detail: { fechas: preopActuales.map((x) => x.fecha) } }));
     renderPreopList();
   } catch (err) {
     showToast(err.message || "No se pudieron cargar los preoperacionales.", "err");
@@ -1678,6 +1680,7 @@ function renderPreopList(){
   preopList.querySelectorAll(".preop-row").forEach((row) => {
     row.addEventListener("click", () => abrirPreopDetalle(row.getAttribute("data-id")));
   });
+  document.dispatchEvent(new Event("portal:preop-lista"));
 }
 
 function renderPreopRadioGroup(item){
@@ -1916,6 +1919,8 @@ function abrirPreopDetalle(id){
   });
 
   preopModal.classList.remove("hidden");
+  // Abrir el checklist cuenta como "revisada" (js/avisos.js lo anota, v1.16.2).
+  document.dispatchEvent(new CustomEvent("portal:preop-abierta", { detail: { id: p.id } }));
 }
 
 btnNuevoPreop.addEventListener("click", abrirPreopForm);
@@ -2014,6 +2019,7 @@ async function cargarCumplimiento(){
   try {
     const { preoperacionales, ausencias, evidencias } = await callFn("listar_preoperacionales", { desde: fecha, hasta: fecha });
     cumplimientoData = { preoperacionales: preoperacionales || [], ausencias: ausencias || [], evidencias: evidencias || [] };
+    document.dispatchEvent(new CustomEvent("portal:preops", { detail: { fechas: [fecha] } }));
     renderCumplimiento();
   } catch (err) {
     showToast(err.message || "No se pudo cargar el cumplimiento del día.", "err");
@@ -2096,6 +2102,7 @@ function renderCumplimiento(){
   preopCumplimientoList.querySelectorAll(".cumpl-ok").forEach((el) => {
     el.addEventListener("click", () => abrirPreopDetalle(el.getAttribute("data-id")));
   });
+  document.dispatchEvent(new Event("portal:preop-lista"));
   preopCumplimientoList.querySelectorAll(".cumpl-btn-toggle").forEach((btn) => {
     btn.addEventListener("click", () => btn.closest(".cumpl-row").querySelector(".cumpl-row-inline").classList.toggle("hidden"));
   });

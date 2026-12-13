@@ -7,10 +7,16 @@
 // ventana encima de la pantalla invitando a activarlos (v1.16.1). "Ahora no" la
 // esconde hasta el día siguiente.
 //
+// Quién revisó cada preoperacional (v1.16.2): al abrir un checklist se anota como
+// "revisada" (acción revisada de preop-avisos) y en la lista y en el cumplimiento
+// sale "👁 Revisada por … · hora" o "⏳ Sin revisar". Lo de llegó/tocó/borró lo
+// cuenta el service worker (sw.js) y solo se ve en Control.
+//
 // Usa de app.js: SUPABASE_URL, getToken, showToast, hayConexionAhora,
 // sinConexionError, cargarPreoperacionales, cargarCumplimiento, secPreoperacional,
-// currentData, hoyISO. app.js avisa con el evento "portal:datos" cuando ya cargó
-// los datos de la cuenta.
+// currentData, hoyISO, buscarPreopPorId. app.js avisa con eventos: "portal:datos"
+// (datos de la cuenta), "portal:preops" (llegaron preoperacionales, con sus fechas),
+// "portal:preop-lista" (se pintó una lista) y "portal:preop-abierta" (abrió una).
 (function () {
   const AVISOS_URL = `${SUPABASE_URL}/functions/v1/preop-avisos`;
   const card = document.getElementById("avisosCard");
@@ -32,6 +38,9 @@
   const btnModalLuego = document.getElementById("btnAvisosModalLuego");
   const btnModalCerrar = document.getElementById("avisosModalClose");
   const CLAVE_POSPUESTO = "portal-avisos-pospuesto"; // guarda la fecha del "Ahora no"
+  // Quién revisó cada preoperacional (v1.16.2): ver "Quién revisó" más abajo.
+  const seguimiento = { porId: {}, rangos: [] };
+  const anotadasPorMi = new Set();
 
   const esIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -335,13 +344,106 @@
   let entrada = Promise.resolve();
   const revisarEntrada = () => {
     if (!yaEntro && !appWrapEl.classList.contains("hidden")) { yaEntro = true; porOfrecer = true; entrada = alEntrar(); }
-    if (appWrapEl.classList.contains("hidden")) { yaEntro = false; porOfrecer = false; modal.classList.add("hidden"); }
+    if (appWrapEl.classList.contains("hidden")) {
+      yaEntro = false; porOfrecer = false; modal.classList.add("hidden");
+      seguimiento.porId = {}; seguimiento.rangos = []; anotadasPorMi.clear();
+    }
   };
   new MutationObserver(revisarEntrada).observe(appWrapEl, { attributes: true, attributeFilter: ["class"] });
   revisarEntrada();
   document.addEventListener("portal:datos", () => {
     if (porOfrecer) { porOfrecer = false; ofrecerAlEntrar(); }
   });
+
+  // ---------- Quién revisó cada preoperacional (v1.16.2) ----------
+  const fmtHoraSeg = new Intl.DateTimeFormat("es-CO", { hour: "numeric", minute: "2-digit" });
+  const fmtDiaSeg = new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "short" });
+  function isoLocal(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function cuando(iso, fechaPreop) {
+    const d = new Date(iso);
+    return isoLocal(d) === fechaPreop ? fmtHoraSeg.format(d) : `${fmtDiaSeg.format(d)} ${fmtHoraSeg.format(d)}`;
+  }
+  function cubierta(fecha) { return seguimiento.rangos.some((r) => fecha >= r.desde && fecha <= r.hasta); }
+
+  async function traerSeguimiento(fechas) {
+    const lista = (fechas || []).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f || "")).sort();
+    if (!lista.length || appWrapEl.classList.contains("hidden")) return;
+    const hasta = lista[lista.length - 1];
+    const tope = new Date(`${hasta}T12:00:00`);
+    tope.setDate(tope.getDate() - 60);
+    const desde = lista[0] < isoLocal(tope) ? isoLocal(tope) : lista[0];
+    try {
+      const { revisiones } = await llamar("seguimiento", { desde, hasta });
+      for (const r of revisiones || []) {
+        const ya = seguimiento.porId[r.preop_id];
+        if (!ya || ya.local) seguimiento.porId[r.preop_id] = r;
+      }
+      if (!cubierta(desde) || !cubierta(hasta)) seguimiento.rangos.push({ desde, hasta });
+      decorar();
+    } catch { /* sin conexión o sin la función nueva: no se muestra nada */ }
+  }
+
+  function textoRevision(r, fechaPreop) {
+    return `👁 Revisada por ${r.yo ? "usted" : r.nombre} · ${cuando(r.en, fechaPreop)}`;
+  }
+
+  function decorar() {
+    const lista = document.getElementById("preopList");
+    let revisadas = 0, sinRevisar = 0;
+    lista?.querySelectorAll(".preop-row[data-id]").forEach((row) => {
+      const id = row.getAttribute("data-id");
+      const p = buscarPreopPorId(id);
+      if (!p || !cubierta(p.fecha)) return;
+      const r = seguimiento.porId[id];
+      let el = row.querySelector(".preop-visto");
+      if (!el) { el = document.createElement("div"); row.appendChild(el); }
+      el.className = `preop-visto ${r ? "ok" : "pendiente"}`;
+      el.textContent = r ? textoRevision(r, p.fecha) : "⏳ Sin revisar";
+      if (r) revisadas++; else sinRevisar++;
+    });
+    if (lista) {
+      let resumen = document.getElementById("preopSegResumen");
+      if (!resumen) {
+        resumen = document.createElement("div");
+        resumen.id = "preopSegResumen";
+        resumen.className = "preop-seg-resumen";
+        lista.parentNode.insertBefore(resumen, lista);
+      }
+      resumen.classList.toggle("hidden", revisadas + sinRevisar === 0);
+      resumen.textContent = `👁 ${revisadas} ${revisadas === 1 ? "revisada" : "revisadas"} · ⏳ ${sinRevisar} sin revisar`;
+    }
+    document.querySelectorAll("#preopCumplimientoList .cumpl-row.cumpl-ok[data-id]").forEach((row) => {
+      const id = row.getAttribute("data-id");
+      const p = buscarPreopPorId(id);
+      const sub = row.querySelector(".preop-row-sub");
+      if (!p || !sub || !cubierta(p.fecha)) return;
+      const r = seguimiento.porId[id];
+      let el = sub.querySelector(".preop-visto-mini");
+      if (!el) { el = document.createElement("span"); sub.appendChild(el); }
+      el.className = `preop-visto-mini ${r ? "ok" : "pendiente"}`;
+      el.textContent = r ? ` · 👁 ${r.yo ? "usted" : r.nombre} ${cuando(r.en, p.fecha)}` : " · ⏳ sin revisar";
+    });
+  }
+
+  async function anotarRevision(id) {
+    if (!id || anotadasPorMi.has(id)) return;
+    anotadasPorMi.add(id);
+    try {
+      await llamar("revisada", { preop_id: id, dispositivo: nombreDispositivo() });
+      if (!seguimiento.porId[id]) {
+        seguimiento.porId[id] = { preop_id: id, en: new Date().toISOString(), yo: true, nombre: "usted", local: true };
+      }
+      decorar();
+    } catch {
+      anotadasPorMi.delete(id); // se intenta la próxima vez que lo abra
+    }
+  }
+
+  document.addEventListener("portal:preops", (e) => traerSeguimiento(e.detail && e.detail.fechas));
+  document.addEventListener("portal:preop-lista", decorar);
+  document.addEventListener("portal:preop-abierta", (e) => anotarRevision(e.detail && e.detail.id));
 
   // Mensajes del service worker: llegó un aviso con el portal abierto, o tocaron
   // la notificación y el portal ya estaba abierto.
