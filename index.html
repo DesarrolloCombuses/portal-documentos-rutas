@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="Docs Ruta" />
-<link rel="stylesheet" href="css/styles.css?v=1.16.0" />
+<link rel="stylesheet" href="css/styles.css?v=1.16.1" />
 </head>
 <body>
 
@@ -225,13 +225,37 @@
   </div>
 </div>
 
+<!-- Al entrar: invita a activar los avisos de la preoperacional (v1.16.1). -->
+<div id="avisosModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="avisosModalTitle">
+  <div class="modal-box avisos-modal">
+    <div class="modal-head">
+      <h3 id="avisosModalTitle">🔔 Active los avisos</h3>
+      <button class="modal-close" id="avisosModalClose" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="avisosModalTexto" class="avisos-modal-texto"></p>
+      <div id="avisosModalEjemplos" class="avisos-ejemplos">
+        <span class="avisos-ejemplos-titulo">Así le llega al celular:</span>
+        <div class="avisos-ejemplo"><b id="avisosEjemplo1"></b></div>
+        <div class="avisos-ejemplo"><b id="avisosEjemplo2"></b></div>
+        <div class="avisos-ejemplo"><b id="avisosEjemplo3"></b></div>
+      </div>
+      <ol id="avisosModalPasos" class="avisos-pasos hidden"></ol>
+      <div class="avisos-modal-botones">
+        <button class="btn btn-ghost" id="btnAvisosModalLuego">Ahora no</button>
+        <button class="btn btn-primary" id="btnAvisosModalActivar">Activar avisos</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="js/conectividad.js?v=1.16.0"></script>
-<script src="js/app.js?v=1.16.0"></script>
-<script src="js/avisos.js?v=1.16.0"></script>
-<script src="js/pwa.js?v=1.16.0"></script>
+<script src="js/conectividad.js?v=1.16.1"></script>
+<script src="js/app.js?v=1.16.1"></script>
+<script src="js/avisos.js?v=1.16.1"></script>
+<script src="js/pwa.js?v=1.16.1"></script>
 </body>
 </html>

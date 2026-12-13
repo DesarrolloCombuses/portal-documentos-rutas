@@ -561,3 +561,17 @@ input:focus,select:focus{outline:none; border-color:var(--brand); box-shadow:var
 .avisos-estado.err{background:var(--err-soft); color:#7f1d1d}
 .avisos-texto{font-size:12.5px; color:var(--fg-muted); line-height:1.45}
 .avisos-botones{display:flex; gap:8px; flex-wrap:wrap}
+
+/* Ventana que invita a activar los avisos al entrar (v1.16.1). */
+.avisos-modal{max-width:430px}
+.avisos-modal .modal-head h3{font-size:17px}
+.avisos-modal-texto{margin:0; font-size:14.5px; line-height:1.5; color:var(--fg)}
+.avisos-ejemplos{display:flex; flex-direction:column; gap:6px}
+.avisos-ejemplos-titulo{font-size:12px; font-weight:700; color:var(--fg-soft); text-transform:uppercase; letter-spacing:.04em}
+.avisos-ejemplo{
+  background:var(--bg-muted); border:1px solid var(--line); border-radius:10px;
+  padding:8px 11px; font-size:13.5px; line-height:1.35;
+}
+.avisos-pasos{margin:0; padding-left:22px; font-size:14px; line-height:1.5; display:flex; flex-direction:column; gap:6px}
+.avisos-modal-botones{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-top:4px}
+.avisos-modal-botones .btn{flex:1 1 130px; justify-content:center; padding:11px 14px; font-size:14.5px}

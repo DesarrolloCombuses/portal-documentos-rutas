@@ -356,6 +356,9 @@ async function cargarListado(){
       cargarPreoperacionales();
       cargarCumplimiento();
     }
+    // Avisa que ya llegaron los datos de la cuenta (js/avisos.js lo usa para
+    // ofrecer los avisos al entrar).
+    document.dispatchEvent(new Event("portal:datos"));
   } catch (err) {
     const msg = err.message || "No se pudo cargar la información.";
     if (/no autenticado|no tiene ninguna ruta asignada|sesión expiró/i.test(msg)) {
