@@ -349,6 +349,13 @@ async function cargarListado(){
     renderDocumentosPendientes();
     renderVehiculos();
     renderConductores();
+    // Si está mirando el Preoperacional, "Actualizar" y la actualización automática
+    // (cada 3 min y al volver a la pestaña) también traen los checklists nuevos que
+    // envían los conductores. Antes solo se cargaban al tocar la pestaña.
+    if (!secPreoperacional.classList.contains("hidden")) {
+      cargarPreoperacionales();
+      cargarCumplimiento();
+    }
   } catch (err) {
     const msg = err.message || "No se pudo cargar la información.";
     if (/no autenticado|no tiene ninguna ruta asignada|sesión expiró/i.test(msg)) {
@@ -1646,13 +1653,18 @@ function renderPreopList(){
     preopList.innerHTML = `<div class="empty-state">No hay checklists que coincidan con este filtro.</div>`;
     return;
   }
+  // Placas que ya no operan (el portal no las muestra en Vehículos): se avisa en la fila.
+  const placasActivas = new Set((currentData?.vehiculos || []).map((v) => v.placa));
   preopList.innerHTML = filas.map((p) => {
     const fallas = fallasDe(p);
     const hora = p.created_at ? new Date(p.created_at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) : "";
+    const yaNoOpera = placasActivas.size && !placasActivas.has(p.placa)
+      ? ` · ⚠ placa que ya no opera`
+      : "";
     return `
       <div class="preop-row ${claseEstado(p.estado_general)}" data-id="${escapeHtml(p.id)}">
         <div class="preop-row-main">
-          <span class="preop-row-veh">${escapeHtml(p.placa)} <span class="preop-row-sub">Interno ${escapeHtml(p.interno || "—")} · ${escapeHtml(p.conductor_nombre || "—")}</span></span>
+          <span class="preop-row-veh">${escapeHtml(p.placa)} <span class="preop-row-sub">Interno ${escapeHtml(p.interno || "—")} · ${escapeHtml(p.conductor_nombre || "—")}${yaNoOpera}</span></span>
           <span class="preop-row-fecha">${fmtFecha(p.fecha)}${hora ? ` · ${escapeHtml(hora)}` : ""}</span>
           <span class="preop-badge ${claseEstado(p.estado_general)}">${badgeEstado(p.estado_general)}</span>
         </div>
@@ -1981,10 +1993,21 @@ btnExportarPreopPdf.addEventListener("click", () => {
 });
 
 // ---------------- Cumplimiento del día (quién hizo / no hizo el preoperacional) ----------------
-preopFechaCumplimiento.value = hoyISO();
+// La fecha se pone al abrir el portal. Si el portal se queda abierto de un día para
+// otro y estaba en "hoy", pasa sola al día nuevo; si escogieron otra fecha, se respeta.
+let cumplHoyPuesto = hoyISO();
+preopFechaCumplimiento.value = cumplHoyPuesto;
+function fechaCumplimiento(){
+  const hoy = hoyISO();
+  if (cumplHoyPuesto !== hoy) {
+    if (preopFechaCumplimiento.value === cumplHoyPuesto) preopFechaCumplimiento.value = hoy;
+    cumplHoyPuesto = hoy;
+  }
+  return preopFechaCumplimiento.value || hoy;
+}
 
 async function cargarCumplimiento(){
-  const fecha = preopFechaCumplimiento.value || hoyISO();
+  const fecha = fechaCumplimiento();
   try {
     const { preoperacionales, ausencias, evidencias } = await callFn("listar_preoperacionales", { desde: fecha, hasta: fecha });
     cumplimientoData = { preoperacionales: preoperacionales || [], ausencias: ausencias || [], evidencias: evidencias || [] };
@@ -2013,21 +2036,31 @@ function renderCumplimiento(){
 
   const hechoPorPlaca = {};
   cumplimientoData.preoperacionales.forEach((p) => { if (p.fecha === fecha) hechoPorPlaca[p.placa] = p; });
+  // Checklists hechos con una placa que ya no opera (ej. el interno 30 con la placa
+  // vieja): cuentan para el bus activo con el mismo interno, con el aviso.
+  const placasActivas = new Set(vehiculos.map((v) => v.placa));
+  const otraPlacaPorInterno = {};
+  cumplimientoData.preoperacionales.forEach((p) => {
+    if (p.fecha === fecha && !placasActivas.has(p.placa) && p.interno) otraPlacaPorInterno[String(p.interno)] = p;
+  });
   const justificadoPorPlaca = {};
   cumplimientoData.ausencias.forEach((a) => { if (a.fecha === fecha) justificadoPorPlaca[a.placa] = a; });
 
   let nHechos = 0, nJustificados = 0, nPendientes = 0;
 
   const filas = vehiculos.map((v) => {
-    const p = hechoPorPlaca[v.placa];
+    const p = hechoPorPlaca[v.placa] || otraPlacaPorInterno[String(v.interno || "")];
     if (p) {
       nHechos++;
       const hora = p.created_at ? new Date(p.created_at).toLocaleTimeString("es-CO", { hour: "2-digit", minute: "2-digit" }) : "";
+      const otraPlaca = p.placa !== v.placa
+        ? ` · ⚠ lo hizo con la placa ${escapeHtml(p.placa)}, que ya no opera`
+        : "";
       return `
         <div class="cumpl-row cumpl-ok" data-id="${escapeHtml(p.id)}">
           <div class="cumpl-row-main">
             <span>✅ ${escapeHtml(v.placa)} <span class="preop-row-sub">Interno ${escapeHtml(v.interno || "—")}</span></span>
-            <span class="preop-row-sub">Hecho${hora ? ` · ${escapeHtml(hora)}` : ""}</span>
+            <span class="preop-row-sub">Hecho${hora ? ` · ${escapeHtml(hora)}` : ""}${otraPlaca}</span>
           </div>
         </div>`;
     }
