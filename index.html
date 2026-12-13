@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="Docs Ruta" />
-<link rel="stylesheet" href="css/styles.css?v=1.15.3" />
+<link rel="stylesheet" href="css/styles.css?v=1.16.0" />
 </head>
 <body>
 
@@ -121,6 +121,19 @@
     </section>
 
     <section id="secPreoperacional" class="section hidden">
+      <div id="avisosCard" class="avisos-card">
+        <div class="avisos-head">
+          <b>🔔 Avisos en este celular</b>
+          <span id="avisosEstado" class="avisos-estado"></span>
+        </div>
+        <div id="avisosTexto" class="avisos-texto"></div>
+        <div class="avisos-botones">
+          <button class="btn btn-primary btn-sm hidden" id="btnAvisosActivar">Activar avisos</button>
+          <button class="btn btn-ghost btn-sm hidden" id="btnAvisosProbar">Probar</button>
+          <button class="btn btn-ghost btn-sm hidden" id="btnAvisosQuitar">Desactivar</button>
+        </div>
+      </div>
+
       <div class="preop-cumplimiento">
         <div class="preop-cumplimiento-head">
           <b>📋 Cumplimiento del día</b>
@@ -216,8 +229,9 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-<script src="js/conectividad.js?v=1.15.3"></script>
-<script src="js/app.js?v=1.15.3"></script>
-<script src="js/pwa.js?v=1.15.3"></script>
+<script src="js/conectividad.js?v=1.16.0"></script>
+<script src="js/app.js?v=1.16.0"></script>
+<script src="js/avisos.js?v=1.16.0"></script>
+<script src="js/pwa.js?v=1.16.0"></script>
 </body>
 </html>

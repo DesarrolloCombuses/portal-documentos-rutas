@@ -4,7 +4,7 @@
 //   - Supabase (API, storage, funciones) y CDNs externos: pasan directo a la red, NUNCA se cachean.
 //   - Auto-update: skipWaiting + clients.claim para que la nueva version reemplace a la anterior al instante.
 
-const VERSION = "v1.15.3";
+const VERSION = "v1.16.0";
 const CACHE_NAME = `portal-docs-rutas-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 4000;
 
@@ -22,6 +22,9 @@ const PRECACHE_URLS = [
   "./js/preoperacional-publico.js",
   "./js/pwa.js",
   "./js/conectividad.js",
+  "./js/avisos.js",
+  "./icons/icon-192.png",
+  "./icons/badge-96.png",
 ];
 
 // Dominios cuyas respuestas NUNCA se cachean (datos vivos / auth).
@@ -102,4 +105,43 @@ self.addEventListener("fetch", (event) => {
   if (isSameOriginAsset(url)) {
     event.respondWith(networkFirst(request));
   }
+});
+
+// ---------------- Avisos al celular (v1.16.0) ----------------
+// La función preop-avisos manda { title, body, tag, url, tipo } cifrado; aquí se
+// muestra como notificación, aunque el portal esté cerrado. Si el portal está
+// abierto, además se le avisa para que recargue la lista.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; }
+  catch { d = { title: "Preoperacional", body: event.data ? event.data.text() : "" }; }
+  const title = d.title || "Preoperacional";
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, {
+      body: d.body || "",
+      tag: d.tag || undefined,
+      renotify: !!d.tag,
+      icon: "./icons/icon-192.png",
+      badge: "./icons/badge-96.png",
+      vibrate: [200, 100, 200],
+      data: { url: d.url || "./index.html#preoperacional" },
+    });
+    const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    ventanas.forEach((c) => c.postMessage({ type: "PREOP_NUEVA", title, tipo: d.tipo || "" }));
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const destino = new URL((event.notification.data && event.notification.data.url) || "./index.html#preoperacional", self.registration.scope).href;
+  event.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const portal = ventanas.find((c) => c.url.startsWith(self.registration.scope) && !c.url.includes("preoperacional.html"));
+    if (portal) {
+      await portal.focus();
+      portal.postMessage({ type: "ABRIR_PREOP" });
+      return;
+    }
+    await self.clients.openWindow(destino);
+  })());
 });
